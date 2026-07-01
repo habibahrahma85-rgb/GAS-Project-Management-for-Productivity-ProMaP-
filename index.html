@@ -1,0 +1,2458 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <base target="_top">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --primary-blue: #0B2F61;
+      --action-blue: #1389CD;
+      --warm-amber: #F4A832;
+      --canvas-gray: #F8FAFC;
+      --card-white: #FFFFFF;
+      --border-gray: #E2E8F0;
+      --primary-text: #0F172A;
+      --secondary-text: #475569;
+      --success-green: #10B981;
+      --danger-red: #EF4444;
+      --priority-high: #EF4444;
+      --priority-medium: #F59E0B;
+      --priority-low: #10B981;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { 
+      background-color: var(--canvas-gray); 
+      color: var(--primary-text); 
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      overflow-x: hidden;
+    }
+
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: var(--border-gray); border-radius: 10px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: var(--action-blue); border-radius: 10px; }
+
+    .kanban-column { min-height: 200px; transition: all 0.2s ease; }
+    .kanban-card { 
+      cursor: grab; 
+      transition: all 0.2s ease; 
+      user-select: none; 
+      position: relative;
+      background: white;
+      border-radius: 8px;
+      padding: 10px;
+      border: 1px solid var(--border-gray);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+    .kanban-card:active { cursor: grabbing; }
+    .kanban-card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+
+    .kanban-checkbox {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      width: 14px;
+      height: 14px;
+      cursor: pointer;
+      accent-color: var(--action-blue);
+      z-index: 5;
+    }
+
+    .btn-primary { 
+      background-color: var(--action-blue); 
+      transition: all 0.2s ease; 
+      color: white; 
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 12px;
+      border: none;
+      cursor: pointer;
+    }
+    .btn-primary:hover { background-color: #0a6ea8; transform: translateY(-1px); }
+    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+
+    .search-highlight { 
+      background-color: var(--warm-amber); 
+      color: var(--primary-text); 
+      padding: 0 2px; 
+      border-radius: 4px; 
+      font-weight: bold; 
+    }
+
+    .calendar-header-day { 
+      font-size: 10px; 
+      font-weight: 600; 
+      color: var(--secondary-text); 
+      padding: 6px 0; 
+      text-align: center; 
+      border-bottom: 1px solid #D1D5DB; 
+      border-right: 1px solid #D1D5DB;
+      background: #F8FAFC;
+    }
+    .calendar-header-day:last-child { border-right: none; }
+
+    .calendar-grid { 
+      display: grid; 
+      grid-template-columns: repeat(7, 1fr); 
+      border: 1px solid #D1D5DB; 
+      border-radius: 8px; 
+      overflow: hidden; 
+      background: #fff; 
+    }
+    .calendar-cell { 
+      min-height: 80px; 
+      padding: 2px; 
+      position: relative; 
+      border-right: 1px solid #D1D5DB; 
+      border-bottom: 1px solid #D1D5DB;
+      background: white;
+    }
+    .calendar-cell:nth-child(7n) { border-right: none; }
+    .calendar-cell.empty { background-color: #F8FAFC; }
+
+    .calendar-date-num { 
+      font-size: 10px; 
+      font-weight: 600; 
+      color: #374151; 
+      padding: 2px 4px; 
+      display: inline-block; 
+    }
+
+    .calendar-cell.today { background-color: #F0F9FF; }
+    .calendar-cell.today .calendar-date-num { 
+      background: #1D4ED8; 
+      color: white; 
+      border-radius: 50%; 
+      width: 22px; 
+      height: 22px; 
+      text-align: center; 
+      line-height: 22px; 
+    }
+
+    @media (max-width: 640px) {
+      .calendar-grid {
+        grid-template-columns: repeat(7, 1fr);
+        min-width: 340px;
+        font-size: 9px;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+      }
+      .calendar-cell {
+        min-height: 55px;
+        padding: 1px;
+      }
+      .calendar-date-num {
+        font-size: 8px;
+        padding: 1px 3px;
+      }
+      .gc-event {
+        font-size: 6px;
+        padding: 1px 2px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .calendar-header-day {
+        font-size: 8px;
+        padding: 4px 0;
+      }
+    }
+
+    #calendarGrid {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      padding-bottom: 4px;
+    }
+
+    .gc-event-wrapper { 
+      display: flex; 
+      flex-direction: column; 
+      gap: 1px; 
+      padding: 0 2px 2px 2px; 
+      margin-top: 2px; 
+    }
+    .gc-event { 
+      font-size: 8px; 
+      padding: 1px 4px; 
+      border-radius: 3px; 
+      color: #1F2937; 
+      cursor: pointer; 
+      transition: all 0.1s; 
+      white-space: nowrap; 
+      overflow: hidden; 
+      text-overflow: ellipsis;
+      line-height: 1.4;
+    }
+
+    .gc-event-ev-complete { background: #D1FAE5; color: #065F46; }
+    .gc-event-ev-progress { background: #DBEAFE; color: #1E3A8A; }
+    .gc-event-ev-overdue { background: #FEE2E2; color: #991B1B; }
+    .gc-event-ev-pending { background: #FEF3C7; color: #92400E; }
+    .gc-event-ev-default { background: #F3F4F6; color: #374151; }
+
+    .gc-event:hover { transform: scale(1.02); box-shadow: 0 2px 4px rgba(0,0,0,0.15); z-index: 10; }
+
+    .table-container {
+      max-height: 500px;
+      overflow-y: auto;
+      overflow-x: auto;
+      position: relative;
+    }
+    
+    .data-table { 
+      width: 100%; 
+      border-collapse: collapse; 
+      font-size: 12px;
+      min-width: 550px;
+    }
+    .data-table th, 
+    .data-table td { 
+      padding: 8px 6px; 
+      text-align: left; 
+      border-bottom: 1px solid var(--border-gray);
+      white-space: nowrap;
+    }
+    .data-table th { 
+      background-color: #F8FAFC; 
+      font-weight: 600; 
+      font-size: 10px; 
+      color: var(--secondary-text); 
+      text-transform: uppercase; 
+      letter-spacing: 0.5px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      border-bottom: 2px solid var(--border-gray);
+    }
+    .data-table tr:hover { background-color: #F8FAFC; }
+    .data-table td { 
+      max-width: 200px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .badge { 
+      display: inline-block; 
+      padding: 1px 6px; 
+      border-radius: 12px; 
+      font-size: 9px; 
+      font-weight: 500; 
+      white-space: nowrap;
+    }
+    .badge-complete { background-color: #D1FAE5; color: #065F46; }
+    .badge-progress { background-color: #DBEAFE; color: #1E3A8A; }
+    .badge-pending { background-color: #FEF3C7; color: #92400E; }
+    .badge-overdue { background-color: #FEE2E2; color: #991B1B; }
+    .badge-notstarted { background-color: #F1F5F9; color: #475569; }
+
+    .priority-dot { 
+      display: inline-block; 
+      width: 6px; 
+      height: 6px; 
+      border-radius: 50%; 
+      margin-right: 3px; 
+      flex-shrink: 0;
+    }
+    .priority-high { background-color: var(--priority-high); }
+    .priority-medium { background-color: var(--priority-medium); }
+    .priority-low { background-color: var(--priority-low); }
+
+    .filter-active { 
+      border: 2px solid var(--action-blue) !important; 
+      background-color: rgba(19, 137, 205, 0.05) !important;
+      transform: scale(0.97);
+    }
+
+    .stat-card { 
+      transition: all 0.2s ease; 
+      cursor: pointer;
+      padding: 8px 4px;
+      border-radius: 10px;
+      border: 1px solid var(--border-gray);
+      background: var(--card-white);
+      text-align: center;
+    }
+    .stat-card:hover { transform: translateY(-2px); box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+    .stat-card .stat-number { font-size: 16px; font-weight: 700; }
+    .stat-card .stat-label { font-size: 9px; color: var(--secondary-text); margin-top: 2px; }
+
+    .company-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #1389CD, #0B2F61);
+      color: white;
+      font-size: 18px;
+      box-shadow: 0 4px 12px rgba(11, 47, 97, 0.3);
+      flex-shrink: 0;
+    }
+
+    .skeleton { 
+      animation: shimmer 1.5s infinite; 
+      background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%); 
+      background-size: 200% 100%; 
+      border-radius: 4px;
+    }
+    @keyframes shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+
+    .skeleton-line { height: 36px; border-radius: 4px; margin: 2px 0; }
+
+    .sticky-header-top {
+      position: sticky;
+      top: 0;
+      z-index: 999;
+      background-color: var(--primary-blue);
+      box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    }
+
+    .sticky-tab-top {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background-color: var(--canvas-gray);
+      padding: 8px 0;
+      margin-bottom: 16px;
+    }
+
+    @media (max-width: 640px) {
+      .sticky-header-top { padding: 8px 12px; }
+      .sticky-tab-top { padding: 6px 0; margin-bottom: 12px; }
+      .sticky-tab-top button { font-size: 10px; padding: 8px 4px; }
+      .company-icon { width: 32px; height: 32px; font-size: 14px; }
+      .stat-card .stat-number { font-size: 14px; }
+      .data-table { font-size: 10px; min-width: 450px; }
+      .data-table th, .data-table td { padding: 4px 4px; }
+      .calendar-cell { min-height: 60px; }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+</head>
+<body>
+
+  <!-- HEADER -->
+  <div id="mainHeader" class="sticky-header-top border-b px-4 sm:px-6 py-2 sm:py-3" style="border-bottom-color: rgba(255,255,255,0.1);">
+    <div class="max-w-7xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-2 sm:gap-4">
+      <div class="flex items-center gap-2 sm:gap-3 w-full sm:w-auto">
+        <div class="company-icon">
+          <i class="fa-solid fa-briefcase"></i>
+        </div>
+        <div>
+          <h1 class="font-bold text-sm sm:text-lg" style="color: white;">Sobat UMKM Pro</h1>
+          <p class="text-[8px] sm:text-xs opacity-80" style="color: rgba(255,255,255,0.8);">Project Management | Kanban 5 Status</p>
+        </div>
+      </div>
+      <div id="userProfileCard" class="px-3 py-1.5 rounded-xl flex flex-col sm:flex-row items-center gap-1 sm:gap-3 hidden" style="background-color: rgba(255,255,255,0.12);">
+        <div class="sm:text-right">
+          <p id="txtNamaUser" class="font-bold text-xs sm:text-sm" style="color: white;">-</p>
+          <p id="txtRoleUser" class="text-[8px] sm:text-[10px] font-bold uppercase tracking-wider" style="color: var(--warm-amber);">-</p>
+        </div>
+        <div class="hidden sm:block h-5 w-px bg-white/30"></div>
+        <p id="txtEmailUser" class="text-[8px] sm:text-xs" style="color: rgba(255,255,255,0.7);">-</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="max-w-7xl mx-auto px-2 sm:px-4 pb-6">
+
+    <!-- TAB NAVIGATION -->
+    <div id="tabNav" class="sticky-tab-top flex flex-wrap gap-1 rounded-xl p-1" style="background-color: var(--border-gray);">
+      <button onclick="switchTab('table-view')" id="btnTabTable" class="flex-1 py-2 text-xs font-bold rounded-lg transition-all duration-200" style="background-color: var(--card-white); color: var(--action-blue); box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
+        <i class="fa-solid fa-table-list mr-1"></i> Data
+      </button>
+      <button onclick="switchTab('kanban-view')" id="btnTabKanban" class="flex-1 py-2 text-xs font-bold rounded-lg transition-all duration-200" style="color: var(--secondary-text); background-color: transparent;">
+        <i class="fa-solid fa-table-columns mr-1"></i> Kanban
+      </button>
+      <button onclick="switchTab('calendar-view')" id="btnTabCalendar" class="flex-1 py-2 text-xs font-bold rounded-lg transition-all duration-200" style="color: var(--secondary-text); background-color: transparent;">
+        <i class="fa-solid fa-calendar-alt mr-1"></i> Calendar
+      </button>
+      <button onclick="switchTab('dashboard-view')" id="btnTabDashboard" class="flex-1 py-2 text-xs font-bold rounded-lg transition-all duration-200" style="color: var(--secondary-text); background-color: transparent;">
+        <i class="fa-solid fa-chart-line mr-1"></i> Dashboard
+      </button>
+      <button onclick="switchTab('settings-view')" id="btnTabSettings" class="flex-1 py-2 text-xs font-bold rounded-lg transition-all duration-200" style="color: var(--secondary-text); background-color: transparent;">
+        <i class="fa-solid fa-gear mr-1"></i> Settings
+      </button>
+    </div>
+
+    <!-- MAIN CONTENT -->
+    <div id="mainContentWrapper" class="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
+
+      <!-- FORM SIDEBAR -->
+      <div id="form-sidebar-container" class="lg:col-span-1">
+        <div class="rounded-xl shadow-sm border p-4 sm:p-5 lg:sticky lg:top-4" style="background-color: var(--card-white); border-color: var(--border-gray);">
+          <h2 id="formTitle" class="text-sm font-bold mb-3 flex items-center gap-2 pb-2 border-b" style="color: var(--primary-text); border-bottom-color: var(--border-gray);">
+            <i class="fa-solid fa-square-plus" style="color: var(--action-blue);"></i> Form Kelola Tugas
+          </h2>
+          <input type="hidden" id="editBarisIndex" value="">
+
+          <form id="actionPlanForm" onsubmit="event.preventDefault();" class="space-y-2 text-xs">
+            <div>
+              <label class="block font-bold mb-1 uppercase text-[9px] tracking-wide" style="color: var(--secondary-text);">Action Plan:</label>
+              <input type="text" id="actionPlan" required class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-300 transition text-sm" style="border-color: var(--border-gray);" placeholder="Masukkan rencana tugas">
+            </div>
+            <div>
+              <label class="block font-bold mb-1 uppercase text-[9px] tracking-wide" style="color: var(--secondary-text);">Outcome / KPI:</label>
+              <input type="text" id="outcome" required class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-300 transition text-sm" style="border-color: var(--border-gray);" placeholder="Target / luaran tugas">
+            </div>
+            <div>
+              <label class="block font-bold mb-1 uppercase text-[9px] tracking-wide" style="color: var(--secondary-text);">Project / Goal:</label>
+              <select id="projectGoal" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-300 transition text-sm" style="border-color: var(--border-gray); background-color: var(--card-white);">
+                <option value="">-- Pilih Project --</option>
+              </select>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block font-bold mb-1 uppercase text-[9px] tracking-wide" style="color: var(--secondary-text);">Division:</label>
+                <select id="division" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-300 transition text-sm" style="border-color: var(--border-gray);">
+                  <option value="">-- Pilih --</option>
+                </select>
+              </div>
+              <div>
+                <label class="block font-bold mb-1 uppercase text-[9px] tracking-wide" style="color: var(--secondary-text);">PIC:</label>
+                <select id="pic" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-300 transition text-sm" style="border-color: var(--border-gray);">
+                  <option value="">-- Belum Dibagikan --</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label class="block font-bold mb-1 uppercase text-[9px] tracking-wide" style="color: var(--secondary-text);">Priority:</label>
+              <select id="priority" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-300 transition text-sm">
+                <option value="High">🔴 High</option>
+                <option value="Medium" selected>🟡 Medium</option>
+                <option value="Low">🟢 Low</option>
+              </select>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block font-bold mb-1 uppercase text-[9px] tracking-wide" style="color: var(--secondary-text);">Start Date:</label>
+                <input type="date" id="startDate" required class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-300 transition text-sm">
+              </div>
+              <div>
+                <label class="block font-bold mb-1 uppercase text-[9px] tracking-wide" style="color: var(--secondary-text);">End Date:</label>
+                <input type="date" id="endDate" required class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-300 transition text-sm">
+              </div>
+            </div>
+            <div>
+              <label class="block font-bold mb-1 uppercase text-[9px] tracking-wide" style="color: var(--secondary-text);">Status:</label>
+              <select id="status" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-300 transition text-sm">
+                <option value="Not Started">🛑 Not Started</option>
+                <option value="In Progress">⚙️ In Progress</option>
+                <option value="Pending">⏱ Pending</option>
+                <option value="Overdue">⌛ Overdue</option>
+                <option value="Complete">✅ Complete</option>
+              </select>
+            </div>
+            <div class="space-y-2 pt-2">
+              <button type="button" id="btnSimpan" onclick="kirimData()" class="btn-primary w-full font-bold py-2.5 px-4 rounded-lg shadow-md transition flex justify-center items-center gap-2">
+                <i class="fa-solid fa-paper-plane"></i> Simpan
+              </button>
+              <button type="button" id="btnBatalEdit" onclick="matikanModeEdit()" class="w-full font-bold py-2 px-4 rounded-lg transition hidden" style="background-color: var(--border-gray); color: var(--secondary-text);">
+                Batal Edit
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- RIGHT PANEL -->
+      <div id="contentPanel" class="lg:col-span-2 space-y-4">
+
+        <!-- STATISTIK CARD -->
+        <div class="grid grid-cols-3 sm:grid-cols-6 gap-1 sm:gap-2">
+          <div onclick="applyGlobalFilter('all', event)" class="stat-card" data-status="all">
+            <p class="stat-number" id="statTotal">0</p>
+            <p class="stat-label">Total</p>
+          </div>
+          <div onclick="applyGlobalFilter('Not Started', event)" class="stat-card" data-status="Not Started">
+            <p class="stat-number" id="statNotStarted">0</p>
+            <p class="stat-label">Not Started</p>
+          </div>
+          <div onclick="applyGlobalFilter('In Progress', event)" class="stat-card" data-status="In Progress">
+            <p class="stat-number" id="statProgress">0</p>
+            <p class="stat-label">In Progress</p>
+          </div>
+          <div onclick="applyGlobalFilter('Pending', event)" class="stat-card" data-status="Pending">
+            <p class="stat-number" id="statPending">0</p>
+            <p class="stat-label">Pending</p>
+          </div>
+          <div onclick="applyGlobalFilter('Overdue', event)" class="stat-card" data-status="Overdue">
+            <p class="stat-number" id="statOverdue">0</p>
+            <p class="stat-label">Overdue</p>
+          </div>
+          <div onclick="applyGlobalFilter('Complete', event)" class="stat-card" data-status="Complete">
+            <p class="stat-number" id="statComplete">0</p>
+            <p class="stat-label">Complete</p>
+          </div>
+        </div>
+
+        <!-- SEARCH & SORT -->
+        <div class="flex flex-col sm:flex-row gap-2 items-center justify-between p-2 sm:p-3 rounded-xl border" style="background-color: var(--card-white); border-color: var(--border-gray);">
+          <div class="flex items-center gap-1 sm:gap-2 w-full sm:w-auto">
+            <i class="fa-solid fa-search text-gray-400 text-sm"></i>
+            <input type="text" id="searchInput" onkeyup="applyGlobalSearch()" placeholder="Cari tugas, PIC, atau project..." class="flex-1 px-3 py-1.5 border rounded-lg text-xs sm:text-sm" style="border-color: var(--border-gray);">
+            <button onclick="applyGlobalSearch()" class="btn-primary px-2 sm:px-3 py-1.5 rounded-lg text-xs"><i class="fa-solid fa-magnifying-glass"></i></button>
+            <button onclick="resetGlobalFilters()" class="px-2 sm:px-3 py-1.5 rounded-lg text-xs" style="background-color: var(--border-gray); color: var(--secondary-text);"><i class="fa-solid fa-times"></i></button>
+          </div>
+          <div class="flex items-center gap-1 sm:gap-2">
+            <span class="text-xs text-gray-500 hidden sm:inline"><i class="fa-solid fa-sort"></i> Urut:</span>
+            <select id="sortBy" onchange="applyGlobalSort()" class="px-2 py-1 border rounded-lg text-xs" style="border-color: var(--border-gray);">
+              <option value="actionPlan">Action Plan</option>
+              <option value="pic">PIC</option>
+              <option value="projectGoal">Project</option>
+              <option value="endDate">Tenggat</option>
+              <option value="status">Status</option>
+            </select>
+            <select id="sortOrder" onchange="applyGlobalSort()" class="px-2 py-1 border rounded-lg text-xs" style="border-color: var(--border-gray);">
+              <option value="asc">⬆</option>
+              <option value="desc">⬇</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- TABEL VIEW -->
+          <!-- Di bagian header table -->
+          <div class="px-3 sm:px-4 py-2 border-b flex justify-between items-center" style="border-bottom-color: var(--border-gray); background-color: #F8FAFC;">
+            <h3 class="font-bold text-xs sm:text-sm flex items-center gap-2">
+              <i class="fa-solid fa-folder-tree" style="color: var(--action-blue);"></i> 
+              Project Management Table
+              <span id="dataCount" class="text-gray-400 text-[10px] font-normal ml-1">(0)</span>
+            </h3>
+            <div class="flex items-center gap-2">
+              <span id="filterLoadingIndicator" class="text-xs text-blue-500 hidden">
+                <i class="fa-solid fa-spinner fa-spin"></i>
+              </span>
+              <button onclick="muatDataDanStats(true)" class="text-xs font-semibold flex items-center gap-1" style="color: var(--action-blue);">
+                <i class="fa-solid fa-rotate"></i> Refresh
+              </button>
+            </div>
+          </div>
+        <div id="tab-table" class="rounded-xl shadow-sm border overflow-hidden" style="background-color: var(--card-white); border-color: var(--border-gray);">
+         <!-- MULTI-FILTER -->
+          <div class="p-3 border-b" style="background-color: #F8FAFC; border-bottom-color: var(--border-gray);">
+            <div class="flex flex-col gap-2">
+              <!-- Baris 1: Filter utama -->
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-xs font-bold text-gray-500 mr-1"><i class="fa-solid fa-sliders-h"></i> Filter:</span>
+                <select id="filterProject" onchange="applyMultiFilter()" class="px-2 py-1 border rounded-lg text-xs" style="border-color: var(--border-gray);">
+                  <option value="">All Projects</option>
+                </select>
+                <select id="filterDivision" onchange="applyMultiFilter()" class="px-2 py-1 border rounded-lg text-xs" style="border-color: var(--border-gray);">
+                  <option value="">All Divisions</option>
+                </select>
+                <select id="filterPIC" onchange="applyMultiFilter()" class="px-2 py-1 border rounded-lg text-xs" style="border-color: var(--border-gray);">
+                  <option value="">All PIC</option>
+                </select>
+                <button onclick="resetMultiFilter()" class="px-2 py-1 rounded-lg text-xs" style="background-color: var(--border-gray); color: var(--secondary-text);">
+                  <i class="fa-solid fa-undo"></i> Reset
+                </button>
+              </div>
+              <!-- Baris 2: Filter Tanggal (dipindahkan ke bawah) -->
+              <div class="flex flex-wrap items-center gap-2 pl-1">
+                <span class="text-xs text-gray-400"><i class="fa-regular fa-calendar"></i> Rentang Tanggal:</span>
+                <input type="date" id="filterStartDate" onchange="applyMultiFilter()" class="px-2 py-1 border rounded-lg text-xs" style="border-color: var(--border-gray);" placeholder="Start">
+                <span class="text-xs text-gray-400">→</span>
+                <input type="date" id="filterEndDate" onchange="applyMultiFilter()" class="px-2 py-1 border rounded-lg text-xs" style="border-color: var(--border-gray);" placeholder="End">
+                <button onclick="resetDateFilter()" class="px-2 py-1 rounded-lg text-xs text-blue-600 hover:bg-blue-50" style="border: 1px solid #BFDBFE;">
+                  <i class="fa-solid fa-times"></i> Hapus
+                </button>
+              </div>
+            </div>
+          </div>
+          <div class="px-3 sm:px-4 py-2 border-b flex justify-between items-center" style="border-bottom-color: var(--border-gray); background-color: #F8FAFC;">
+            <h3 class="font-bold text-xs sm:text-sm flex items-center gap-2"><i class="fa-solid fa-folder-tree" style="color: var(--action-blue);"></i> Project Management Table</h3>
+            <button onclick="muatDataDanStats()" class="text-xs font-semibold flex items-center gap-1" style="color: var(--action-blue);"><i class="fa-solid fa-rotate"></i> Sync</button>
+          </div>
+          <div id="loadingIndicator" class="hidden text-xs text-gray-400 flex items-center gap-1">
+            <i class="fa-solid fa-spinner fa-spin"></i> Loading...
+          </div>
+          <div class="table-container custom-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Action Plan / Goal</th>
+                  <th>Division &amp; PIC</th>
+                  <th class="text-center">Tenggat</th>
+                  <th class="text-center">Status</th>
+                  <th class="text-center w-20">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="tabelBodyProject">
+                <tr id="loadingRow">
+                  <td colspan="5" class="py-2">
+                    <div class="skeleton skeleton-line w-full" style="height:36px;"></div>
+                    <div class="skeleton skeleton-line w-full mt-1" style="height:36px;"></div>
+                    <div class="skeleton skeleton-line w-full mt-1" style="height:36px;"></div>
+                    <div class="skeleton skeleton-line w-full mt-1" style="height:36px;"></div>
+                    <div class="skeleton skeleton-line w-full mt-1" style="height:36px;"></div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- KANBAN VIEW -->
+        <div id="tab-kanban" class="hidden">
+          <div id="bulkActionBar" class="mb-3 p-2 rounded-xl border border-blue-200 bg-blue-50 hidden">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <input type="checkbox" id="selectAllKanban" onchange="toggleSelectAllKanban()" class="w-4 h-4 text-blue-600">
+                <label for="selectAllKanban" class="text-xs font-bold text-gray-700 cursor-pointer">Pilih Semua</label>
+                <span class="text-xs text-gray-500 ml-1">(<span id="selectedCount">0</span>)</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <select id="bulkMoveStatus" class="px-2 py-1 border border-gray-300 rounded text-xs bg-white text-sm">
+                  <option value="Not Started">🛑 Not Started</option>
+                  <option value="In Progress">⚙️ In Progress</option>
+                  <option value="Pending">⏱ Pending</option>
+                  <option value="Overdue">⌛ Overdue</option>
+                  <option value="Complete">✅ Complete</option>
+                </select>
+                <button onclick="bulkMoveCards()" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1 rounded text-xs font-medium transition">Pindahkan</button>
+              </div>
+            </div>
+          </div>
+          <div class="mb-3 p-2 rounded-xl text-xs flex items-center gap-2" style="background-color: rgba(19, 137, 205, 0.08); border: 1px solid var(--action-blue); color: var(--action-blue);">
+            <i class="fa-solid fa-circle-info"></i> Drag &amp; drop kartu untuk mengubah status.
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 sm:gap-3">
+            <div class="p-2 sm:p-3 rounded-xl border" style="background-color: #F8FAFC;">
+              <div class="flex justify-between items-center mb-2"><span class="text-xs font-bold">🛑 Not Started</span><span id="count-todo" class="text-xs px-2 py-0.5 rounded-full bg-gray-200">0</span></div>
+              <div id="col-todo" ondragover="allowDrop(event)" ondrop="dropCard(event, 'Not Started')" class="kanban-column space-y-2 min-h-[200px]"></div>
+            </div>
+            <div class="p-2 sm:p-3 rounded-xl border" style="background-color: rgba(19, 137, 205, 0.05);">
+              <div class="flex justify-between items-center mb-2"><span class="text-xs font-bold text-blue-600">⚙️ In Progress</span><span id="count-progress" class="text-xs px-2 py-0.5 rounded-full bg-blue-100">0</span></div>
+              <div id="col-progress" ondragover="allowDrop(event)" ondrop="dropCard(event, 'In Progress')" class="kanban-column space-y-2 min-h-[200px]"></div>
+            </div>
+            <div class="p-2 sm:p-3 rounded-xl border" style="background-color: rgba(245, 158, 11, 0.05);">
+              <div class="flex justify-between items-center mb-2"><span class="text-xs font-bold text-amber-600">⏱ Pending</span><span id="count-review" class="text-xs px-2 py-0.5 rounded-full bg-amber-100">0</span></div>
+              <div id="col-review" ondragover="allowDrop(event)" ondrop="dropCard(event, 'Pending')" class="kanban-column space-y-2 min-h-[200px]"></div>
+            </div>
+            <div class="p-2 sm:p-3 rounded-xl border" style="background-color: rgba(220, 38, 38, 0.05);">
+              <div class="flex justify-between items-center mb-2"><span class="text-xs font-bold text-red-600">⌛ Overdue</span><span id="count-testing" class="text-xs px-2 py-0.5 rounded-full bg-red-100">0</span></div>
+              <div id="col-testing" ondragover="allowDrop(event)" ondrop="dropCard(event, 'Overdue')" class="kanban-column space-y-2 min-h-[200px]"></div>
+            </div>
+            <div class="p-2 sm:p-3 rounded-xl border" style="background-color: rgba(16, 185, 129, 0.05);">
+              <div class="flex justify-between items-center mb-2"><span class="text-xs font-bold text-green-600">✅ Complete</span><span id="count-complete" class="text-xs px-2 py-0.5 rounded-full bg-green-100">0</span></div>
+              <div id="col-complete" ondragover="allowDrop(event)" ondrop="dropCard(event, 'Complete')" class="kanban-column space-y-2 min-h-[200px]"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- CALENDAR VIEW -->
+        <div id="tab-calendar" class="hidden">
+          <div class="bg-white rounded-xl shadow-md border border-gray-200 overflow-hidden">
+            <div class="p-3 border-b border-gray-200 flex flex-col sm:flex-row justify-between items-center gap-2 bg-white">
+              <div class="flex items-center gap-3">
+                <button onclick="calendarPrevMonth()" class="w-7 h-7 flex items-center justify-center rounded-full hover:bg-gray-100 text-gray-600 transition">
+                  <i class="fa-solid fa-chevron-left text-sm"></i>
+                </button>
+                <button onclick="calendarNextMonth()" class="w-7 h-7 flex items-center justify-center rounded-full hover:bg-gray-100 text-gray-600 transition">
+                  <i class="fa-solid fa-chevron-right text-sm"></i>
+                </button>
+                <span id="calendarMonthYear" class="text-base sm:text-lg font-semibold text-gray-800 min-w-[120px] text-center">Juni 2026</span>
+              </div>
+              <button onclick="calendarToday()" class="px-3 py-1 border border-gray-300 rounded-full text-xs font-medium text-gray-600 hover:bg-gray-50 transition bg-white shadow-sm">
+                Hari Ini
+              </button>
+            </div>
+            <div class="p-2 bg-white overflow-x-auto">
+              <div id="calendarGrid" class="w-full min-w-[300px]">
+                <div class="text-center py-10 text-gray-400 text-sm"><i class="fa-solid fa-spinner fa-spin mr-2"></i> Memuat Kalender...</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- DASHBOARD VIEW -->
+        <div id="tab-dashboard" class="hidden space-y-4">
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="bg-white rounded-xl shadow-sm border p-4">
+              <h3 class="font-bold text-sm mb-3"><i class="fa-solid fa-chart-pie text-blue-600 mr-2"></i> Status Action Plan</h3>
+              <canvas id="statusChart" height="200"></canvas>
+            </div>
+            <div class="bg-white rounded-xl shadow-sm border p-4">
+              <h3 class="font-bold text-sm mb-3"><i class="fa-solid fa-chart-simple text-blue-600 mr-2"></i> Priority Distribution</h3>
+              <canvas id="priorityChart" height="200"></canvas>
+            </div>
+            <div class="bg-white rounded-xl shadow-sm border p-4 lg:col-span-2">
+              <h3 class="font-bold text-sm mb-3"><i class="fa-solid fa-users text-blue-600 mr-2"></i> Progress per PIC</h3>
+              <canvas id="picProgressChart" height="200"></canvas>
+            </div>
+            <div class="bg-white rounded-xl shadow-sm border p-4 lg:col-span-2">
+              <h3 class="font-bold text-sm mb-3"><i class="fa-solid fa-bullseye text-blue-600 mr-2"></i> Top Project Goals</h3>
+              <canvas id="projectChart" height="200"></canvas>
+            </div>
+          </div>
+          <div class="bg-gradient-to-r from-blue-700 to-blue-900 rounded-xl p-4 text-white">
+            <h3 class="font-bold text-sm mb-3"><i class="fa-solid fa-chart-line mr-2"></i> Ringkasan KPI Bulanan</h3>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+              <div><p class="text-xl sm:text-2xl font-bold" id="kpiTotal">0</p><p class="text-xs opacity-80">Total Tugas</p></div>
+              <div><p class="text-xl sm:text-2xl font-bold" id="kpiComplete">0</p><p class="text-xs opacity-80">Selesai</p></div>
+              <div><p class="text-xl sm:text-2xl font-bold" id="kpiProgress">0</p><p class="text-xs opacity-80">In Progress</p></div>
+              <div><p class="text-xl sm:text-2xl font-bold" id="kpiCompletion">0%</p><p class="text-xs opacity-80">Completion</p></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SETTINGS VIEW -->
+<div id="tab-settings" class="hidden space-y-4">
+  <div class="p-3 rounded-xl text-xs flex items-center gap-2" style="background-color: rgba(244, 168, 50, 0.1); border: 1px solid var(--warm-amber); color: var(--warm-amber);">
+    <i class="fa-solid fa-lock"></i> Area Admin: Kelola master data
+  </div>
+  
+  <div class="bg-white rounded-xl shadow-sm border p-3">
+    <div class="flex flex-wrap items-center gap-2">
+      <button onclick="perbaikiRoleSuperAdmin()" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-xs font-bold transition">
+        <i class="fa-solid fa-tools mr-1"></i> Perbaiki Role Super Admin
+      </button>
+      <span class="text-[10px] text-gray-500">Gunakan jika role Super Admin berubah menjadi PIC</span>
+    </div>
+  </div>
+  
+  <!-- MASTER PERSON (FULL WIDTH) -->
+  <div class="bg-white rounded-xl shadow-sm border">
+    <div class="p-3 border-b bg-gray-50 flex justify-between items-center flex-wrap gap-2">
+      <h3 class="font-bold text-sm"><i class="fa-solid fa-users text-blue-600 mr-2"></i> Master Person (<span id="personCount">0</span>)</h3>
+      <div class="flex gap-2 flex-wrap">
+        <input type="text" id="newPersonName" placeholder="Nama" class="px-2 py-1 border rounded-lg text-xs">
+        <input type="email" id="newPersonEmail" placeholder="Email" class="px-2 py-1 border rounded-lg text-xs">
+        <select id="newPersonRole" class="px-2 py-1 border rounded-lg text-xs">
+          <option value="PIC">PIC/Staff</option>
+          <option value="Admin">Admin</option>
+          <option value="Super Admin">Super Admin</option>
+        </select>
+        <button onclick="tambahPerson()" class="btn-primary px-3 py-1 rounded-lg text-xs">
+          <i class="fa-solid fa-plus"></i> Tambah
+        </button>
+      </div>
+    </div>
+    <div class="overflow-x-auto" style="max-height: 300px; overflow-y: auto;">
+      <table class="w-full text-xs">
+        <thead class="bg-gray-50 sticky top-0">
+          <tr>
+            <th class="px-3 py-2 text-left">No</th>
+            <th class="px-3 py-2 text-left">Nama</th>
+            <th class="px-3 py-2 text-left">Email</th>
+            <th class="px-3 py-2 text-left">Role</th>
+            <th class="px-3 py-2 text-center">Aksi</th>
+          </tr>
+        </thead>
+        <tbody id="masterPersonBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- MASTER DIVISION & PROJECT SIDE BY SIDE -->
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <!-- Master Division -->
+    <div class="bg-white rounded-xl shadow-sm border">
+      <div class="p-3 border-b bg-gray-50 flex justify-between items-center flex-wrap gap-2">
+        <h3 class="font-bold text-sm"><i class="fa-solid fa-building text-blue-600 mr-2"></i> Master Division (<span id="divisionCount">0</span>)</h3>
+        <div class="flex gap-2">
+          <input type="text" id="newDivision" placeholder="Nama Division" class="px-2 py-1 border rounded-lg text-xs">
+          <button onclick="tambahDivision()" class="btn-primary px-3 py-1 rounded-lg text-xs"><i class="fa-solid fa-plus"></i> Tambah</button>
+        </div>
+      </div>
+      <div class="overflow-x-auto" style="max-height: 400px; overflow-y: auto;">
+        <table class="w-full text-xs">
+          <thead class="bg-gray-50 sticky top-0">
+            <tr>
+              <th class="px-3 py-2 text-left">ID</th>
+              <th class="px-3 py-2 text-left">Division</th>
+              <th class="px-3 py-2 text-center">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="masterDivisionBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Master Project -->
+    <div class="bg-white rounded-xl shadow-sm border">
+      <div class="p-3 border-b bg-gray-50 flex justify-between items-center flex-wrap gap-2">
+        <h3 class="font-bold text-sm"><i class="fa-solid fa-bullseye text-blue-600 mr-2"></i> Master Project (<span id="projectCount">0</span>)</h3>
+        <div class="flex gap-2">
+          <input type="text" id="newProject" placeholder="Nama Project" class="px-2 py-1 border rounded-lg text-xs">
+          <button onclick="tambahProject()" class="btn-primary px-3 py-1 rounded-lg text-xs"><i class="fa-solid fa-plus"></i> Tambah</button>
+        </div>
+      </div>
+      <div class="overflow-x-auto" style="max-height: 400px; overflow-y: auto;">
+        <table class="w-full text-xs">
+          <thead class="bg-gray-50 sticky top-0">
+            <tr>
+              <th class="px-3 py-2 text-left">ID</th>
+              <th class="px-3 py-2 text-left">Project Goal</th>
+              <th class="px-3 py-2 text-center">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="masterProjectBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+    <script>
+    // ======================== GLOBAL VARIABLES ========================
+    var USER_LOGIN = { email: "", namaPIC: "", role: "" };
+    var DATA_PROJECT_CACHE = [];
+    var DATA_FILTERED = [];
+    var currentCalendarDate = new Date();
+    var calendarEvents = [];
+    var statusChart, priorityChart, picProgressChart, projectChart;
+    var globalFilterStatus = "all";
+    var globalSearchKeyword = "";
+    var isLoading = false;
+    var isDataLoaded = false;
+    var selectedKanbanIds = [];
+    var isMasterDataLoading = false;
+    var isUpdatingFilters = false;
+    
+    // Cache untuk data
+    var DATA_CACHE = null;
+    var DATA_CACHE_TIME = 0;
+    var CACHE_DURATION = 30000; // 30 detik
+
+    // Fungsi untuk show/hide loading
+    function showLoadingIndicator(show) {
+      var indicator = document.getElementById('loadingIndicator');
+      if (indicator) {
+        if (show) {
+          indicator.classList.remove('hidden');
+        } else {
+          indicator.classList.add('hidden');
+        }
+      }
+    }
+
+    // ======================== MULTI-FILTER ========================
+    function applyMultiFilter() {
+        if (isLoading) return;
+        
+        var filterProject = document.getElementById('filterProject').value;
+        var filterDivision = document.getElementById('filterDivision').value;
+        var filterPIC = document.getElementById('filterPIC').value;
+        var filterStartDate = document.getElementById('filterStartDate').value;
+        var filterEndDate = document.getElementById('filterEndDate').value;
+        
+        // Jika semua filter kosong, gunakan cache
+        if (!filterProject && !filterDivision && !filterPIC && !filterStartDate && !filterEndDate) {
+          if (DATA_CACHE && DATA_CACHE.length > 0) {
+            DATA_PROJECT_CACHE = DATA_CACHE;
+            isDataLoaded = true;
+            applyGlobalFilters();
+            return;
+          }
+        }
+        
+        if (typeof google !== 'undefined' && google.script && google.script.run) {
+          // Tampilkan indikator loading ringan
+          showFilterLoading(true);
+          
+          google.script.run
+            .withSuccessHandler(function(data) {
+              showFilterLoading(false);
+              if (data && data.error) {
+                console.error("Error from server:", data.error);
+                // Gunakan cache jika ada
+                if (DATA_CACHE && DATA_CACHE.length > 0) {
+                  DATA_PROJECT_CACHE = DATA_CACHE;
+                } else {
+                  DATA_PROJECT_CACHE = [];
+                }
+                isDataLoaded = true;
+                applyGlobalFilters();
+                return;
+              }
+              DATA_PROJECT_CACHE = Array.isArray(data) ? data : [];
+              // Update cache jika semua filter kosong
+              if (!filterProject && !filterDivision && !filterPIC && !filterStartDate && !filterEndDate) {
+                DATA_CACHE = DATA_PROJECT_CACHE;
+                DATA_CACHE_TIME = Date.now();
+              }
+              isDataLoaded = true;
+              applyGlobalFilters();
+            })
+            .withFailureHandler(function(err) {
+              showFilterLoading(false);
+              console.error("Error loading data with filters:", err);
+              // Gunakan cache
+              if (DATA_CACHE && DATA_CACHE.length > 0) {
+                DATA_PROJECT_CACHE = DATA_CACHE;
+              } else {
+                DATA_PROJECT_CACHE = [];
+              }
+              isDataLoaded = true;
+              applyGlobalFilters();
+            })
+            .ambilDataProjectDenganFilter(filterProject, filterDivision, filterPIC, filterStartDate, filterEndDate);
+        } else {
+          applyGlobalFilters();
+        }
+      }
+
+      // Indikator loading untuk filter
+      function showFilterLoading(show) {
+        var indicator = document.getElementById('filterLoadingIndicator');
+        if (!indicator) {
+          // Buat indicator jika belum ada
+          var btn = document.querySelector('#filterProject');
+          if (btn) {
+            var parent = btn.parentNode;
+            indicator = document.createElement('span');
+            indicator.id = 'filterLoadingIndicator';
+            indicator.className = 'text-xs text-blue-500 ml-2 hidden';
+            indicator.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+            parent.appendChild(indicator);
+          }
+        }
+        if (indicator) {
+          if (show) {
+            indicator.classList.remove('hidden');
+          } else {
+            indicator.classList.add('hidden');
+          }
+        }
+      }
+
+    function resetMultiFilter() {
+      document.getElementById('filterProject').value = '';
+      document.getElementById('filterDivision').value = '';
+      document.getElementById('filterPIC').value = '';
+      document.getElementById('filterStartDate').value = '';
+      document.getElementById('filterEndDate').value = '';
+      applyMultiFilter();
+    }
+
+    function updateFilterDropdowns() {
+      if (isUpdatingFilters) return;
+      isUpdatingFilters = true;
+      
+      try {
+        var projectSelect = document.getElementById('filterProject');
+        var divSelect = document.getElementById('filterDivision');
+        var picSelect = document.getElementById('filterPIC');
+        
+        // Simpan nilai yang dipilih
+        var selectedProject = projectSelect.value;
+        var selectedDivision = divSelect.value;
+        var selectedPIC = picSelect.value;
+        
+        // Update Project dropdown
+        var projectOptions = document.querySelectorAll('#projectGoal option');
+        projectSelect.innerHTML = '<option value="">All Projects</option>';
+        projectOptions.forEach(function(opt) {
+          if (opt.value) {
+            var clone = opt.cloneNode(true);
+            projectSelect.appendChild(clone);
+          }
+        });
+        projectSelect.value = selectedProject;
+        
+        // Update Division dropdown
+        var divOptions = document.querySelectorAll('#division option');
+        divSelect.innerHTML = '<option value="">All Divisions</option>';
+        divOptions.forEach(function(opt) {
+          if (opt.value) {
+            var clone = opt.cloneNode(true);
+            divSelect.appendChild(clone);
+          }
+        });
+        divSelect.value = selectedDivision;
+        
+        // Update PIC dropdown
+        var picOptions = document.querySelectorAll('#pic option');
+        picSelect.innerHTML = '<option value="">All PIC</option>';
+        picOptions.forEach(function(opt) {
+          if (opt.value) {
+            var clone = opt.cloneNode(true);
+            picSelect.appendChild(clone);
+          }
+        });
+        
+        if (USER_LOGIN.role === 'PIC' && USER_LOGIN.namaPIC) {
+          picSelect.value = USER_LOGIN.namaPIC;
+          picSelect.disabled = true;
+        } else {
+          picSelect.value = selectedPIC;
+          picSelect.disabled = false;
+        }
+      } finally {
+        isUpdatingFilters = false;
+      }
+    }
+
+    function resetDateFilter() {
+      document.getElementById('filterStartDate').value = '';
+      document.getElementById('filterEndDate').value = '';
+      applyMultiFilter();
+    }
+
+    // ======================== STICKY POSITION ========================
+    function updateStickyPositions() {
+      var header = document.getElementById('mainHeader');
+      var tabNav = document.getElementById('tabNav');
+      
+      if (header) {
+        var headerHeight = header.offsetHeight;
+        if (tabNav) {
+          tabNav.style.top = headerHeight + 'px';
+        }
+      }
+    }
+
+    // ======================== ON PAGE LOAD ========================
+    window.onload = function() {
+      showLoading();
+      
+      // Update sticky positions after render
+      setTimeout(updateStickyPositions, 50);
+      setTimeout(updateStickyPositions, 300);
+      
+      // Resize handler
+      window.addEventListener('resize', function() {
+        clearTimeout(window._resizeTimer);
+        window._resizeTimer = setTimeout(updateStickyPositions, 100);
+      });
+    };
+
+    // Load data setelah halaman selesai dimuat
+    window.addEventListener('load', function() {
+      setTimeout(function() {
+        muatDataDanStats();
+      }, 100);
+
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        google.script.run
+          .withSuccessHandler(function(profil) {
+            USER_LOGIN = profil;
+            document.getElementById("txtNamaUser").innerText = profil.namaPIC || "-";
+            document.getElementById("txtRoleUser").innerText = profil.role || "-";
+            document.getElementById("txtEmailUser").innerText = profil.email || "-";
+            document.getElementById("userProfileCard").classList.remove("hidden");
+
+            if (profil.role !== "Super Admin" && profil.role !== "Admin") {
+              document.getElementById("btnTabSettings").style.display = "none";
+            } else {
+              document.getElementById("btnTabSettings").style.display = "block";
+            }
+
+            loadMasterData();
+          })
+          .withFailureHandler(function(err) {
+            console.error("Auth error:", err);
+            alert("Gagal otentikasi: " + err.message);
+          })
+          .dapatkanProfilUser();
+      } else {
+        // ✅ FALLBACK: Jika tidak ada google.script (untuk testing lokal)
+        USER_LOGIN = { email: "admin@test.com", namaPIC: "Admin User", role: "Super Admin" };
+        document.getElementById("txtNamaUser").innerText = "Admin User";
+        document.getElementById("txtRoleUser").innerText = "Super Admin";
+        document.getElementById("txtEmailUser").innerText = "admin@test.com";
+        document.getElementById("userProfileCard").classList.remove("hidden");
+        loadMasterData();
+        muatDataDanStats();
+      }
+    });
+
+    // ======================== LOADING FUNCTIONS ========================
+    function showLoading() {
+      var tbody = document.getElementById("tabelBodyProject");
+      if (tbody) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="5" class="py-1">
+              <div class="skeleton skeleton-line w-full" style="height:32px;"></div>
+              <div class="skeleton skeleton-line w-full mt-1" style="height:32px;"></div>
+              <div class="skeleton skeleton-line w-full mt-1" style="height:32px;"></div>
+              <div class="skeleton skeleton-line w-full mt-1" style="height:32px;"></div>
+              <div class="skeleton skeleton-line w-full mt-1" style="height:32px;"></div>
+            </td>
+          </tr>
+        `;
+      }
+    }
+
+    // ======================== PERBAIKI SUPER ADMIN ========================
+    function perbaikiRoleSuperAdmin() {
+      if (!confirm("⚠️ Ini akan memperbaiki role Super Admin utama jika berubah menjadi PIC. Lanjutkan?")) return;
+      
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        google.script.run
+          .withSuccessHandler(function(res) {
+            alert(res);
+            loadMasterData();
+            google.script.run
+              .withSuccessHandler(function(profil) {
+                USER_LOGIN = profil;
+                document.getElementById("txtNamaUser").innerText = profil.namaPIC || '-';
+                document.getElementById("txtRoleUser").innerText = profil.role || '-';
+                if (profil.role !== "Super Admin" && profil.role !== "Admin") {
+                  document.getElementById("btnTabSettings").style.display = "none";
+                } else {
+                  document.getElementById("btnTabSettings").style.display = "block";
+                }
+              })
+              .dapatkanProfilUser();
+          })
+          .withFailureHandler(function(err) {
+            alert("Error: " + err.message);
+          })
+          .perbaikiRoleSuperAdmin();
+      }
+    }
+
+    // ======================== MASTER DATA ========================
+    function ubahRoleUser(email, newRole) {
+      if (!confirm('Ubah role user ' + email + ' menjadi ' + newRole + '?')) return;
+      
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        google.script.run
+          .withSuccessHandler(function(res) {
+            alert(res);
+            loadMasterData();
+          })
+          .withFailureHandler(function(err) {
+            alert("Error: " + err.message);
+          })
+          .updateRoleUser(email, newRole);
+      }
+    }
+
+    // ======================== MASTER DATA ========================
+    function loadMasterData() {
+      if (isMasterDataLoading) return;
+      isMasterDataLoading = true;
+      
+      // Load semua master data secara paralel
+      var loadPerson = function(callback) {
+        if (typeof google !== 'undefined' && google.script && google.script.run) {
+          google.script.run
+            .withSuccessHandler(function(data) {
+              callback(null, data);
+            })
+            .withFailureHandler(function(err) {
+              callback(err, null);
+            })
+            .getMasterPerson();
+        } else {
+          callback(null, []);
+        }
+      };
+      
+      var loadDivision = function(callback) {
+        if (typeof google !== 'undefined' && google.script && google.script.run) {
+          google.script.run
+            .withSuccessHandler(function(data) {
+              callback(null, data);
+            })
+            .withFailureHandler(function(err) {
+              callback(err, null);
+            })
+            .getMasterDivision();
+        } else {
+          callback(null, []);
+        }
+      };
+      
+      var loadProject = function(callback) {
+        if (typeof google !== 'undefined' && google.script && google.script.run) {
+          google.script.run
+            .withSuccessHandler(function(data) {
+              callback(null, data);
+            })
+            .withFailureHandler(function(err) {
+              callback(err, null);
+            })
+            .getMasterProject();
+        } else {
+          callback(null, []);
+        }
+      };
+      
+      var loadPersonData = function(callback) {
+        if (typeof google !== 'undefined' && google.script && google.script.run) {
+          google.script.run
+            .withSuccessHandler(function(data) {
+              callback(null, data);
+            })
+            .withFailureHandler(function(err) {
+              callback(err, null);
+            })
+            .getMasterPerson();
+        } else {
+          callback(null, []);
+        }
+      };
+      
+      // Load semua data secara paralel
+      var loadedCount = 0;
+      var totalToLoad = 3;
+      
+      var checkComplete = function() {
+        loadedCount++;
+        if (loadedCount >= totalToLoad) {
+          isMasterDataLoading = false;
+          // Update filter dropdowns setelah semua data loaded
+          updateFilterDropdowns();
+        }
+      };
+      
+      // Load Person
+      loadPersonData(function(err, data) {
+        var html = "";
+        var count = 0;
+        var isSuperAdmin = (USER_LOGIN.role === 'Super Admin');
+        
+        if (data && data.length) {
+          count = data.length;
+          data.forEach(function(item, idx) { 
+            var roleBadge = '';
+            var rowNum = idx + 2;
+            
+            if (item.role === 'Super Admin') {
+              roleBadge = '<span class="bg-purple-100 text-purple-800 px-2 py-0.5 rounded-full text-[9px]">Super Admin</span>';
+            } else if (item.role === 'Admin') {
+              roleBadge = '<span class="bg-blue-100 text-blue-800 px-2 py-0.5 rounded-full text-[9px]">Admin</span>';
+            } else {
+              roleBadge = '<span class="bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full text-[9px]">PIC</span>';
+            }
+            
+            var roleButtons = '';
+            if (isSuperAdmin) {
+              roleButtons = `
+                <select onchange="ubahRoleUser('${escapeHtml(item.email)}', this.value)" class="text-[8px] px-1 py-0.5 border rounded">
+                  <option value="PIC" ${item.role === 'PIC' ? 'selected' : ''}>PIC</option>
+                  <option value="Admin" ${item.role === 'Admin' ? 'selected' : ''}>Admin</option>
+                  <option value="Super Admin" ${item.role === 'Super Admin' ? 'selected' : ''}>Super Admin</option>
+                </select>
+              `;
+            }
+            
+            html += `<tr>
+              <td class="px-3 py-1">${idx + 1}</td>
+              <td class="px-3 py-1 font-medium">${escapeHtml(item.nama)}</td>
+              <td class="px-3 py-1">${escapeHtml(item.email)}</td>
+              <td class="px-3 py-1">${roleBadge}</td>
+              <td class="px-3 py-1 text-center">
+                ${roleButtons}
+                <button onclick="hapusPerson(${rowNum})" class="bg-red-500 text-white px-2 py-0.5 rounded text-[9px] hover:bg-red-600 ml-1">
+                  <i class="fa-solid fa-trash"></i>
+                </button>
+              </td>
+            </tr>`; 
+          });
+        }
+        document.getElementById("masterPersonBody").innerHTML = html || '<tr><td colspan="5" class="text-center py-4 text-gray-400">Belum ada data</td></tr>';
+        document.getElementById("personCount").innerText = count;
+        checkComplete();
+      });
+      
+      // Load Division
+      loadDivision(function(err, data) {
+        var html = "";
+        var count = 0;
+        if (data && data.length) {
+          count = data.length;
+          data.forEach(function(item, idx) { 
+            html += `<tr><td class="px-3 py-1">${item.id}</td><td class="px-3 py-1">${escapeHtml(item.division)}</td><td class="px-3 py-1 text-center"><button onclick="hapusDivision(${idx+2})" class="bg-red-500 text-white px-2 py-0.5 rounded text-[9px] hover:bg-red-600"><i class="fa-solid fa-trash"></i></button></td></tr>`; 
+          });
+        }
+        document.getElementById("masterDivisionBody").innerHTML = html || '<tr><td colspan="3" class="text-center py-4 text-gray-400">Belum ada data</td></tr>';
+        document.getElementById("divisionCount").innerText = count;
+        
+        // Update division dropdown di form
+        var divisionSelect = document.getElementById("division");
+        divisionSelect.innerHTML = '<option value="">-- Pilih Division --</option>';
+        if (data && data.length) {
+          data.forEach(function(item) { 
+            divisionSelect.innerHTML += '<option value="' + escapeHtml(item.division) + '">' + escapeHtml(item.division) + '</option>'; 
+          });
+        }
+        checkComplete();
+      });
+      
+      // Load Project
+      loadProject(function(err, data) {
+        var html = "";
+        var count = 0;
+        if (data && data.length) {
+          count = data.length;
+          data.forEach(function(item, idx) { 
+            html += `<tr><td class="px-3 py-1">${item.id}</td><td class="px-3 py-1">${escapeHtml(item.projectGoal)}</td><td class="px-3 py-1 text-center"><button onclick="hapusProject(${idx+2})" class="bg-red-500 text-white px-2 py-0.5 rounded text-[9px] hover:bg-red-600"><i class="fa-solid fa-trash"></i></button></td></tr>`; 
+          });
+        }
+        document.getElementById("masterProjectBody").innerHTML = html || '<tr><td colspan="3" class="text-center py-4 text-gray-400">Belum ada data</td></tr>';
+        document.getElementById("projectCount").innerText = count;
+        
+        // Update project dropdown di form
+        var projectSelect = document.getElementById("projectGoal");
+        projectSelect.innerHTML = '<option value="">-- Pilih Project --</option>';
+        if (data && data.length) {
+          data.forEach(function(item) { 
+            projectSelect.innerHTML += '<option value="' + escapeHtml(item.projectGoal) + '">' + escapeHtml(item.projectGoal) + '</option>'; 
+          });
+        }
+        checkComplete();
+      });
+      
+      // Load PIC dropdown (dari master person)
+      loadPersonData(function(err, data) {
+        var picSelect = document.getElementById("pic");
+        picSelect.innerHTML = '<option value="">-- Belum Dibagikan --</option>';
+        if (data && data.length) {
+          data.forEach(function(item) { 
+            picSelect.innerHTML += '<option value="' + escapeHtml(item.nama) + '">' + escapeHtml(item.nama) + '</option>'; 
+          });
+        }
+        if (USER_LOGIN.role === "PIC" && USER_LOGIN.namaPIC) {
+          picSelect.value = USER_LOGIN.namaPIC;
+        }
+      });
+    }
+
+    // ======================== MASTER DATA CRUD ========================
+    function tambahPerson() { 
+      var nama = document.getElementById("newPersonName").value; 
+      var email = document.getElementById("newPersonEmail").value;
+      var role = document.getElementById("newPersonRole").value;
+      if (!nama || !email) { alert("Isi nama dan email!"); return; } 
+      if(google.script.run) {
+        google.script.run
+          .withSuccessHandler(function(res) { 
+            alert(res); 
+            loadMasterData(); 
+          })
+          .withFailureHandler(function(err) {
+            alert("Error: " + err.message);
+          })
+          .tambahMasterPerson(nama, email, role);
+      }
+    }
+
+    function hapusPerson(row) { 
+      if(confirm("Hapus person ini?")) {
+        if(google.script.run) {
+          google.script.run
+            .withSuccessHandler(function(res) { 
+              alert(res); 
+              loadMasterData(); 
+            })
+            .withFailureHandler(function(err) {
+              alert("Error: " + err.message);
+            })
+            .hapusMasterPerson(row); 
+        }
+      }
+    }
+
+    function tambahDivision() { 
+      var div = document.getElementById("newDivision").value; 
+      if(!div) { alert("Isi nama division!"); return; } 
+      if(google.script.run) {
+        google.script.run
+          .withSuccessHandler(function(res) { 
+            alert(res); 
+            loadMasterData(); 
+          })
+          .withFailureHandler(function(err) {
+            alert("Error: " + err.message);
+          })
+          .tambahMasterDivision(div); 
+      }
+    }
+
+    function hapusDivision(row) { 
+      if(confirm("Hapus division?")) {
+        if(google.script.run) {
+          google.script.run
+            .withSuccessHandler(function(res) { 
+              alert(res); 
+              loadMasterData(); 
+            })
+            .withFailureHandler(function(err) {
+              alert("Error: " + err.message);
+            })
+            .hapusMasterDivision(row); 
+        }
+      }
+    }
+
+    function tambahProject() { 
+      var proj = document.getElementById("newProject").value; 
+      if(!proj) { alert("Isi nama project!"); return; } 
+      if(google.script.run) {
+        google.script.run
+          .withSuccessHandler(function(res) { 
+            alert(res); 
+            loadMasterData(); 
+          })
+          .withFailureHandler(function(err) {
+            alert("Error: " + err.message);
+          })
+          .tambahMasterProject(proj); 
+      }
+    }
+
+    function hapusProject(row) { 
+      if(confirm("Hapus project?")) {
+        if(google.script.run) {
+          google.script.run
+            .withSuccessHandler(function(res) { 
+              alert(res); 
+              loadMasterData(); 
+            })
+            .withFailureHandler(function(err) {
+              alert("Error: " + err.message);
+            })
+            .hapusMasterProject(row); 
+        }
+      }
+    }
+
+    // ======================== DATA FUNCTIONS ========================
+    function muatDataDanStats(forceRefresh) {
+      if (isLoading) return;
+      
+      // Cek cache
+      var now = Date.now();
+      if (!forceRefresh && DATA_CACHE && DATA_CACHE.length > 0 && (now - DATA_CACHE_TIME) < CACHE_DURATION) {
+        console.log("Menggunakan cache data");
+        DATA_PROJECT_CACHE = DATA_CACHE;
+        isDataLoaded = true;
+        applyGlobalFilters();
+        return;
+      }
+      
+      isLoading = true;
+      showLoading();
+
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        google.script.run
+          .withSuccessHandler(function(data) {
+            if (data && data.error) {
+              console.error("Error from server:", data.error);
+              DATA_PROJECT_CACHE = [];
+              isDataLoaded = true;
+              applyGlobalFilters();
+              isLoading = false;
+              return;
+            }
+            DATA_PROJECT_CACHE = Array.isArray(data) ? data : [];
+            // Simpan ke cache
+            DATA_CACHE = DATA_PROJECT_CACHE;
+            DATA_CACHE_TIME = Date.now();
+            isDataLoaded = true;
+            applyGlobalFilters();
+            isLoading = false;
+          })
+          .withFailureHandler(function(err) {
+            console.error("Error loading data:", err);
+            // Coba gunakan cache jika ada
+            if (DATA_CACHE && DATA_CACHE.length > 0) {
+              DATA_PROJECT_CACHE = DATA_CACHE;
+              isDataLoaded = true;
+              applyGlobalFilters();
+            } else {
+              DATA_PROJECT_CACHE = [];
+              isDataLoaded = true;
+              applyGlobalFilters();
+            }
+            isLoading = false;
+          })
+          .ambilDataProject();
+      } else {
+        // Mock data
+        setTimeout(function() {
+          DATA_PROJECT_CACHE = [
+            { actionPlan: "Rekap hasil interview kemarin", outcome: "File spreadsheet berisi tabel nilai", projectGoal: "CO - Consulting Rekrutmen SDM Pro Player", division: "HR BP - Rekrutmen", pic: "Nurida", priority: "High", startDate: "2026-06-01", endDate: "2026-06-12", status: "Complete", barisSpreadsheet: 2, workDays: 11 },
+            { actionPlan: "Hari Tenang UAS", outcome: "Nilai UAS Bagus", projectGoal: "Kalender Akademik", division: "HRD", pic: "Habibah", priority: "Medium", startDate: "2026-06-20", endDate: "2026-07-03", status: "Not Started", barisSpreadsheet: 3, workDays: 13 }
+          ];
+          DATA_CACHE = DATA_PROJECT_CACHE;
+          DATA_CACHE_TIME = Date.now();
+          isDataLoaded = true;
+          applyGlobalFilters();
+          isLoading = false;
+        }, 200);
+      }
+    }
+
+    // ======================== GLOBAL FILTERS ========================
+    function applyGlobalFilters() {
+      if (!isDataLoaded) return;
+
+      var keyword = document.getElementById("searchInput") ? document.getElementById("searchInput").value.toLowerCase() : "";
+      globalSearchKeyword = keyword;
+
+      var filtered = DATA_PROJECT_CACHE.filter(function(item) {
+        if (globalFilterStatus !== "all" && item.status !== globalFilterStatus) {
+          return false;
+        }
+        if (keyword) {
+          var searchText = (item.actionPlan || '') + ' ' + (item.pic || '') + ' ' + (item.projectGoal || '') + ' ' + (item.outcome || '');
+          return searchText.toLowerCase().includes(keyword);
+        }
+        return true;
+      });
+
+      DATA_FILTERED = filtered;
+
+      var sortBy = document.getElementById("sortBy") ? document.getElementById("sortBy").value : "actionPlan";
+      var sortOrder = document.getElementById("sortOrder") ? document.getElementById("sortOrder").value : "asc";
+      
+      DATA_FILTERED.sort(function(a, b) {
+        var valA = a[sortBy] || "";
+        var valB = b[sortBy] || "";
+        if (sortBy === "endDate" || sortBy === "startDate") {
+          valA = new Date(valA);
+          valB = new Date(valB);
+        }
+        if (typeof valA === 'string') valA = valA.toLowerCase();
+        if (typeof valB === 'string') valB = valB.toLowerCase();
+        if (sortOrder === "asc") return valA > valB ? 1 : -1;
+        else return valA < valB ? 1 : -1;
+      });
+
+      renderTableAndStats();
+      renderKanbanBoard(DATA_FILTERED);
+
+      var activeTab = document.querySelector('[id^="tab-"]:not(.hidden)');
+      if (activeTab) {
+        var tabId = activeTab.id;
+        if (tabId === 'tab-calendar') renderCalendarWithFilter();
+        if (tabId === 'tab-dashboard') updateDashboardWithFilter();
+      }
+    }
+
+    function applyGlobalFilter(status, evt) {
+      if (isLoading) return;
+      globalFilterStatus = status;
+
+      var cards = document.querySelectorAll('.stat-card');
+      cards.forEach(function(card) {
+        card.classList.remove('filter-active');
+        card.style.border = "1px solid var(--border-gray)";
+      });
+
+      if (evt && evt.currentTarget) {
+        evt.currentTarget.classList.add('filter-active');
+        evt.currentTarget.style.border = "2px solid var(--action-blue)";
+      }
+
+      applyGlobalFilters();
+    }
+
+    function applyGlobalSearch() { if (isLoading) return; applyGlobalFilters(); }
+    
+    function applyGlobalSort() {
+      if (isLoading || !isDataLoaded) return;
+      var sortBy = document.getElementById("sortBy").value;
+      var sortOrder = document.getElementById("sortOrder").value;
+      DATA_FILTERED.sort(function(a, b) {
+        var valA = a[sortBy] || "";
+        var valB = b[sortBy] || "";
+        if (sortBy === "endDate" || sortBy === "startDate") {
+          valA = new Date(valA);
+          valB = new Date(valB);
+        }
+        if (typeof valA === 'string') valA = valA.toLowerCase();
+        if (typeof valB === 'string') valB = valB.toLowerCase();
+        if (sortOrder === "asc") return valA > valB ? 1 : -1;
+        else return valA < valB ? 1 : -1;
+      });
+      renderTableAndStats(); 
+      renderKanbanBoard(DATA_FILTERED);
+    }
+
+    function resetGlobalFilters() {
+      if (isLoading) return;
+      globalFilterStatus = "all";
+      document.getElementById("searchInput").value = "";
+      globalSearchKeyword = "";
+      var cards = document.querySelectorAll('.stat-card');
+      cards.forEach(function(card) {
+        card.classList.remove('filter-active');
+        card.style.border = "1px solid var(--border-gray)";
+      });
+      applyGlobalFilters();
+    }
+
+    // ======================== RENDER FUNCTIONS ========================
+    function formatTanggalIndo(tgl) {
+      if (!tgl) return "-";
+      try {
+        var d = new Date(tgl);
+        if (isNaN(d.getTime())) return tgl;
+        return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+      } catch(e) { return tgl; }
+    }
+
+    function getBadgeClass(status) {
+      switch(status) {
+        case 'Complete': return 'badge badge-complete';
+        case 'In Progress': return 'badge badge-progress';
+        case 'Pending': return 'badge badge-pending';
+        case 'Overdue': return 'badge badge-overdue';
+        default: return 'badge badge-notstarted';
+      }
+    }
+
+    function getPriorityClass(priority) {
+      switch(priority) {
+        case 'High': return 'priority-dot priority-high';
+        case 'Medium': return 'priority-dot priority-medium';
+        case 'Low': return 'priority-dot priority-low';
+        default: return 'priority-dot priority-medium';
+      }
+    }
+
+    function getPriorityColor(priority) {
+      switch(priority) {
+        case 'High': return 'text-red-500';
+        case 'Medium': return 'text-amber-500';
+        case 'Low': return 'text-green-500';
+        default: return 'text-amber-500';
+      }
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str).replace(/[&<>]/g, function(m) {
+        if (m === '&') return '&amp;';
+        if (m === '<') return '&lt;';
+        if (m === '>') return '&gt;';
+        return m;
+      });
+    }
+
+    function highlightText(text, keyword) {
+      if (!text || !keyword) return escapeHtml(text);
+      var regex = new RegExp('(' + keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi');
+      return escapeHtml(text).replace(regex, '<span class="search-highlight">$1</span>');
+    }
+
+    // ======================== RENDER TABLE ========================
+    function renderTableAndStats() {
+      var tbody = document.getElementById("tabelBodyProject");
+      var data = DATA_FILTERED;
+      var keyword = globalSearchKeyword;
+
+      // Update count
+      var countEl = document.getElementById("dataCount");
+      if (countEl) {
+        countEl.innerText = '(' + (data ? data.length : 0) + ')';
+      }
+
+      // Update stats dengan cepat
+      if (DATA_PROJECT_CACHE && DATA_PROJECT_CACHE.length >= 0) {
+        var stats = DATA_PROJECT_CACHE.reduce(function(acc, item) {
+          acc.total++;
+          if (item.status === "Complete") acc.complete++;
+          else if (item.status === "In Progress") acc.progress++;
+          else if (item.status === "Not Started") acc.notStarted++;
+          else if (item.status === "Pending") acc.pending++;
+          else if (item.status === "Overdue") acc.overdue++;
+          return acc;
+        }, { total: 0, complete: 0, progress: 0, notStarted: 0, pending: 0, overdue: 0 });
+        
+        document.getElementById("statTotal").innerText = stats.total;
+        document.getElementById("statComplete").innerText = stats.complete;
+        document.getElementById("statProgress").innerText = stats.progress;
+        document.getElementById("statNotStarted").innerText = stats.notStarted;
+        document.getElementById("statPending").innerText = stats.pending;
+        document.getElementById("statOverdue").innerText = stats.overdue;
+      }
+
+      if (!data || data.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="text-center py-6 text-gray-400 text-sm">Tidak ada data</td></tr>';
+        return;
+      }
+
+      // Render dengan batch
+      var fragments = [];
+      var maxItems = data.length;
+      
+      for (var i = 0; i < maxItems; i++) {
+        var item = data[i];
+        var badgeClass = getBadgeClass(item.status);
+        var actionPlanDisplay = keyword ? highlightText(item.actionPlan || '', keyword) : escapeHtml(item.actionPlan || '');
+        var projectDisplay = keyword ? highlightText(item.projectGoal || '', keyword) : escapeHtml(item.projectGoal || '');
+        var picDisplay = keyword ? highlightText(item.pic || 'Belum Dibagikan', keyword) : escapeHtml(item.pic || 'Belum Dibagikan');
+        var priorityClass = getPriorityClass(item.priority);
+        var priorityColor = getPriorityColor(item.priority);
+
+        fragments.push('<tr>' +
+          '<td>' +
+            '<p class="font-semibold text-gray-900 text-xs sm:text-sm">' + actionPlanDisplay + '</p>' +
+            '<p class="text-[9px] sm:text-[10px] text-gray-400 mt-0.5">🎯 ' + projectDisplay + '</p>' +
+            '<p class="text-[8px] sm:text-[9px] text-gray-500 italic mt-0.5 bg-gray-50 px-1.5 py-0.5 rounded inline-block">KPI: ' + escapeHtml(item.outcome || '-') + '</p>' +
+          '</td>' +
+          '<td>' +
+            '<p class="font-medium text-xs sm:text-sm">' + picDisplay + '</p>' +
+            '<p class="text-[9px] sm:text-[10px] text-gray-400">' + escapeHtml(item.division || '-') + '</p>' +
+            '<span class="text-[9px] flex items-center ' + priorityColor + '">' +
+              '<span class="' + priorityClass + '"></span> ' + (item.priority || 'Medium') +
+            '</span>' +
+          '</td>' +
+          '<td class="text-center whitespace-nowrap">' +
+            '<p class="font-medium text-xs">' + formatTanggalIndo(item.endDate) + '</p>' +
+            '<p class="text-[8px] sm:text-[9px] text-gray-400">' + (item.workDays || 0) + ' hari</p>' +
+          '</td>' +
+          '<td class="text-center"><span class="' + badgeClass + '">' + item.status + '</span></td>' +
+          '<td class="text-center whitespace-nowrap">' +
+            '<button onclick="aktifkanModeEdit(' + item.barisSpreadsheet + ')" class="bg-amber-500 hover:bg-amber-600 text-white px-1.5 py-1 rounded-lg text-[9px] sm:text-[10px]"><i class="fa-solid fa-pencil"></i></button>' +
+            '<button onclick="hapusData(' + item.barisSpreadsheet + ')" class="bg-red-500 hover:bg-red-600 text-white px-1.5 py-1 rounded-lg text-[9px] sm:text-[10px] ml-0.5"><i class="fa-solid fa-trash-can"></i></button>' +
+          '</td>' +
+        '</tr>');
+      }
+
+      tbody.innerHTML = fragments.join('');
+    }
+
+    // ======================== RENDER KANBAN ========================
+    function renderKanbanBoard(data) {
+      var cols = {
+        todo: document.getElementById("col-todo"),
+        progress: document.getElementById("col-progress"),
+        review: document.getElementById("col-review"),
+        testing: document.getElementById("col-testing"),
+        complete: document.getElementById("col-complete")
+      };
+      
+      // Clear columns dengan cara yang lebih cepat
+      for (var key in cols) {
+        if (cols[key]) cols[key].innerHTML = "";
+      }
+      
+      var counts = { todo: 0, progress: 0, review: 0, testing: 0, complete: 0 };
+      selectedKanbanIds = [];
+      document.getElementById("bulkActionBar").classList.add("hidden");
+
+      if (!data || data.length === 0) {
+        var emptyMsg = '<div class="text-center py-4 text-gray-400 text-xs">Tidak ada data</div>';
+        for (var key in cols) {
+          if (cols[key]) cols[key].innerHTML = emptyMsg;
+        }
+        return;
+      }
+
+      // Group cards by status untuk batch rendering
+      var cardsByStatus = {};
+      data.forEach(function(item) {
+        var statusKey = item.status || "Not Started";
+        if (!cardsByStatus[statusKey]) cardsByStatus[statusKey] = [];
+        cardsByStatus[statusKey].push(item);
+      });
+
+      var statusMap = { 
+        "Not Started": "todo", 
+        "In Progress": "progress", 
+        "Pending": "review", 
+        "Overdue": "testing", 
+        "Complete": "complete" 
+      };
+
+      // Render cards per status
+      for (var status in cardsByStatus) {
+        var target = statusMap[status] || "todo";
+        var cards = cardsByStatus[status];
+        var fragment = [];
+        
+        cards.forEach(function(item) {
+          var priorityColor = getPriorityColor(item.priority);
+          var priorityClass = getPriorityClass(item.priority);
+          
+          fragment.push('<div id="card-' + item.barisSpreadsheet + '" draggable="true" ondragstart="dragCard(event, ' + item.barisSpreadsheet + ')" class="kanban-card">' +
+            '<input type="checkbox" class="kanban-checkbox" onchange="toggleSelectCard(' + item.barisSpreadsheet + ', this.checked)" data-id="' + item.barisSpreadsheet + '">' +
+            '<div class="flex justify-between text-[8px] text-gray-500 mb-0.5">' +
+              '<span>#' + item.barisSpreadsheet + '</span>' +
+              '<span class="flex items-center ' + priorityColor + '"><span class="' + priorityClass + '"></span> ' + (item.priority || 'Medium') + '</span>' +
+            '</div>' +
+            '<p class="font-semibold text-[10px] sm:text-[11px] mb-0.5 leading-tight">' + escapeHtml(item.actionPlan).substring(0, 45) + (item.actionPlan && item.actionPlan.length > 45 ? '...' : '') + '</p>' +
+            '<div class="flex justify-between text-[8px] sm:text-[9px] text-gray-400">' +
+              '<span><i class="fa-regular fa-user"></i> ' + escapeHtml(item.pic) + '</span>' +
+              '<span>📅 ' + formatTanggalIndo(item.endDate) + '</span>' +
+            '</div>' +
+          '</div>');
+          
+          counts[target]++;
+        });
+        
+        if (cols[target]) {
+          cols[target].innerHTML = fragment.join('');
+        }
+      }
+
+      // Update counters
+      document.getElementById("count-todo").innerText = counts.todo;
+      document.getElementById("count-progress").innerText = counts.progress;
+      document.getElementById("count-review").innerText = counts.review;
+      document.getElementById("count-testing").innerText = counts.testing;
+      document.getElementById("count-complete").innerText = counts.complete;
+    }
+
+    // ======================== MULTI-SELECT ========================
+    function toggleSelectCard(id, isChecked) {
+        if(isChecked) {
+            if(!selectedKanbanIds.includes(id)) selectedKanbanIds.push(id);
+        } else {
+            selectedKanbanIds = selectedKanbanIds.filter(function(item) { return item !== id; });
+        }
+        updateBulkActionBar();
+    }
+
+    function toggleSelectAllKanban() {
+        var isChecked = document.getElementById("selectAllKanban").checked;
+        var checkboxes = document.querySelectorAll('.kanban-checkbox');
+        selectedKanbanIds = [];
+        checkboxes.forEach(function(cb) {
+            cb.checked = isChecked;
+            if(isChecked) selectedKanbanIds.push(parseInt(cb.getAttribute('data-id')));
+        });
+        updateBulkActionBar();
+    }
+
+    function updateBulkActionBar() {
+        var bar = document.getElementById("bulkActionBar");
+        var count = document.getElementById("selectedCount");
+        if(selectedKanbanIds.length > 0) {
+            bar.classList.remove("hidden");
+            count.innerText = selectedKanbanIds.length;
+        } else {
+            bar.classList.add("hidden");
+            document.getElementById("selectAllKanban").checked = false;
+        }
+    }
+
+    function bulkMoveCards() {
+        if(selectedKanbanIds.length === 0) return;
+        var targetStatus = document.getElementById("bulkMoveStatus").value;
+        if(!confirm('Pindahkan ' + selectedKanbanIds.length + ' kartu terpilih ke status "' + targetStatus + '"?')) return;
+
+        // Gunakan bulk update untuk performa lebih baik
+        if (typeof google !== 'undefined' && google.script && google.script.run) {
+          google.script.run
+            .withSuccessHandler(function(res) {
+              muatDataDanStats();
+              selectedKanbanIds = [];
+              updateBulkActionBar();
+            })
+            .withFailureHandler(function(err) {
+              alert("Error: " + err.message);
+            })
+            .bulkUpdateStatusKanban(selectedKanbanIds, targetStatus);
+        } else {
+          // Fallback
+          selectedKanbanIds.forEach(function(id) {
+            var item = DATA_PROJECT_CACHE.find(function(x) { return x.barisSpreadsheet == id; });
+            if (item) item.status = targetStatus;
+          });
+          muatDataDanStats();
+          selectedKanbanIds = [];
+          updateBulkActionBar();
+        }
+    }
+
+    // ======================== CALENDAR ========================
+    function loadCalendarData() {
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        google.script.run.withSuccessHandler(function(data) {
+          if (data && !data.error) { calendarEvents = data; renderCalendarWithFilter(); }
+        }).ambilSemuaDataUntukCalendar();
+      } else {
+        calendarEvents = DATA_PROJECT_CACHE || [];
+        renderCalendarWithFilter();
+      }
+    }
+
+    function renderCalendarWithFilter() {
+      var eventsToShow = calendarEvents.length > 0 ? calendarEvents : DATA_PROJECT_CACHE;
+
+      if (globalFilterStatus !== "all") {
+        eventsToShow = eventsToShow.filter(function(ev) {
+          return ev.status === globalFilterStatus;
+        });
+      }
+      if (globalSearchKeyword) {
+        eventsToShow = eventsToShow.filter(function(ev) {
+          var searchText = (ev.actionPlan || '') + ' ' + (ev.pic || '') + ' ' + (ev.projectGoal || '');
+          return searchText.toLowerCase().includes(globalSearchKeyword);
+        });
+      }
+      renderCalendar(eventsToShow);
+    }
+
+    function renderCalendar(events) {
+      var year = currentCalendarDate.getFullYear();
+      var month = currentCalendarDate.getMonth();
+      var firstDay = new Date(year, month, 1);
+      var startDay = firstDay.getDay();
+      var daysInMonth = new Date(year, month + 1, 0).getDate();
+      var monthNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+      document.getElementById('calendarMonthYear').innerText = monthNames[month] + ' ' + year;
+
+      var weekdays = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+      
+      var html = '<div class="calendar-grid" style="min-width:340px;">';
+      
+      for (var i = 0; i < 7; i++) {
+        html += '<div class="calendar-header-day">' + weekdays[i] + '</div>';
+      }
+
+      var offset = (startDay === 0) ? 6 : startDay - 1;
+      
+      for (var i = 0; i < offset; i++) {
+        html += '<div class="calendar-cell empty"></div>';
+      }
+
+      for (var day = 1; day <= daysInMonth; day++) {
+        var dateStr = year + '-' + String(month + 1).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+        var isToday = (new Date().toDateString() === new Date(year, month, day).toDateString());
+        var dayEvents = (events || []).filter(function(ev) { 
+          return ev.startDate && ev.startDate <= dateStr && ev.endDate && ev.endDate >= dateStr; 
+        });
+
+        html += '<div class="calendar-cell ' + (isToday ? 'today' : '') + '">';
+        html += '<div class="calendar-date-num">' + day + '</div>';
+        html += '<div class="gc-event-wrapper">';
+
+        var maxEvents = Math.min(dayEvents.length, 3);
+        for (var e = 0; e < maxEvents; e++) {
+          var ev = dayEvents[e];
+          var statusClass = 'gc-event-ev-default';
+          if (ev.status === 'Complete') statusClass = 'gc-event-ev-complete';
+          else if (ev.status === 'In Progress') statusClass = 'gc-event-ev-progress';
+          else if (ev.status === 'Overdue') statusClass = 'gc-event-ev-overdue';
+          else if (ev.status === 'Pending') statusClass = 'gc-event-ev-pending';
+          
+          var displayText = escapeHtml(ev.actionPlan).substring(0, 15) + (ev.actionPlan && ev.actionPlan.length > 15 ? '...' : '');
+          html += '<div class="gc-event ' + statusClass + '" onclick="showEventDetail(\'' + ev.barisSpreadsheet + '\')" title="' + escapeHtml(ev.actionPlan) + '">';
+          html += displayText;
+          html += '</div>';
+        }
+        if (dayEvents.length > 3) {
+          html += '<div class="text-[7px] text-blue-600 font-medium cursor-pointer hover:underline px-1">+' + (dayEvents.length - 3) + '</div>';
+        }
+        html += '</div></div>';
+      }
+
+      var totalCells = offset + daysInMonth;
+      var remaining = totalCells % 7;
+      if (remaining !== 0) {
+        for (var i = remaining; i < 7; i++) {
+          html += '<div class="calendar-cell empty"></div>';
+        }
+      }
+
+      html += '</div>';
+      document.getElementById('calendarGrid').innerHTML = html;
+    }
+
+    function calendarPrevMonth() { currentCalendarDate.setMonth(currentCalendarDate.getMonth() - 1); loadCalendarData(); }
+    function calendarNextMonth() { currentCalendarDate.setMonth(currentCalendarDate.getMonth() + 1); loadCalendarData(); }
+    function calendarToday() { currentCalendarDate = new Date(); loadCalendarData(); }
+
+    function showEventDetail(barisSpreadsheet) {
+      var event = (calendarEvents || []).find(function(ev) { return ev.barisSpreadsheet == barisSpreadsheet; });
+      if (event) {
+        alert(
+          '📋 Action Plan: ' + (event.actionPlan || '-') +
+          '\n🎯 Project/Goal: ' + (event.projectGoal || '-') +
+          '\n👤 PIC: ' + (event.pic || '-') +
+          '\n🏢 Divisi: ' + (event.division || '-') +
+          '\n📊 Status: ' + (event.status || '-') +
+          '\n📅 Deadline: ' + formatTanggalIndo(event.endDate)
+        );
+      }
+    }
+
+    // ======================== DASHBOARD ========================
+    function loadDashboard() {
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        google.script.run.withSuccessHandler(function(data) {
+          if (data && !data.error) renderDashboardCharts(data);
+        }).ambilDataUntukDashboard();
+      } else if (DATA_PROJECT_CACHE.length) {
+        renderDashboardChartsFromCache(DATA_FILTERED);
+      }
+    }
+
+    function updateDashboardWithFilter() {
+      var dataToRender = DATA_FILTERED.length > 0 ? DATA_FILTERED : DATA_PROJECT_CACHE;
+      renderDashboardChartsFromCache(dataToRender);
+    }
+
+    function renderDashboardChartsFromCache(data) {
+      var sourceData = data || DATA_PROJECT_CACHE;
+      var total = sourceData.length;
+      var complete = sourceData.filter(function(d) { return d.status === 'Complete'; }).length;
+      var inProgress = sourceData.filter(function(d) { return d.status === 'In Progress'; }).length;
+      var notStarted = sourceData.filter(function(d) { return d.status === 'Not Started'; }).length;
+      var pending = sourceData.filter(function(d) { return d.status === 'Pending'; }).length;
+      var overdue = sourceData.filter(function(d) { return d.status === 'Overdue'; }).length;
+      var highPriority = sourceData.filter(function(d) { return d.priority === 'High'; }).length;
+      var mediumPriority = sourceData.filter(function(d) { return d.priority === 'Medium'; }).length;
+      var lowPriority = sourceData.filter(function(d) { return d.priority === 'Low'; }).length;
+
+      document.getElementById('kpiTotal').innerText = total;
+      document.getElementById('kpiComplete').innerText = complete;
+      document.getElementById('kpiProgress').innerText = inProgress;
+      document.getElementById('kpiCompletion').innerText = total > 0 ? Math.round((complete / total) * 100) + '%' : '0%';
+
+      // --- Status Chart (Doughnut) ---
+      if (statusChart) { statusChart.destroy(); statusChart = null; }
+      statusChart = new Chart(document.getElementById('statusChart').getContext('2d'), {
+        type: 'doughnut',
+        data: {
+          labels: ['Not Started', 'In Progress', 'Pending', 'Overdue', 'Complete'],
+          datasets: [{
+            data: [notStarted, inProgress, pending, overdue, complete],
+            backgroundColor: ['#94A3B8', '#1389CD', '#F4A832', '#EF4444', '#10B981']
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: true,
+          plugins: {
+            legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 10 } } },
+            datalabels: {
+              display: true,
+              color: '#fff',
+              font: { weight: 'bold', size: 14 },
+              formatter: function(value) { return value; }
+            }
+          },
+          animation: { duration: 0 }
+        }
+      });
+
+      // --- Priority Chart (Bar) ---
+      if (priorityChart) { priorityChart.destroy(); priorityChart = null; }
+      priorityChart = new Chart(document.getElementById('priorityChart').getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels: ['High', 'Medium', 'Low'],
+          datasets: [{
+            label: 'Jumlah Tugas',
+            data: [highPriority, mediumPriority, lowPriority],
+            backgroundColor: ['#EF4444', '#F59E0B', '#10B981']
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: true,
+          plugins: {
+            legend: { display: false },
+            datalabels: {
+              anchor: 'end',
+              align: 'end',
+              color: '#333',
+              font: { weight: 'bold' },
+              formatter: function(value) { return value; }
+            }
+          },
+          animation: { duration: 0 }
+        }
+      });
+
+      // --- PIC Progress Chart (Bar) ---
+      var picData = {};
+      sourceData.forEach(function(item) {
+        var pic = item.pic || 'Tidak Ada';
+        if (!picData[pic]) picData[pic] = { total: 0, complete: 0 };
+        picData[pic].total++;
+        if (item.status === 'Complete') picData[pic].complete++;
+      });
+      var picNames = Object.keys(picData);
+
+      if (picProgressChart) { picProgressChart.destroy(); picProgressChart = null; }
+      if (picNames.length) {
+        picProgressChart = new Chart(document.getElementById('picProgressChart').getContext('2d'), {
+          type: 'bar',
+          data: {
+            labels: picNames,
+            datasets: [
+              {
+                label: 'Selesai',
+                data: picNames.map(function(name) { return picData[name].complete; }),
+                backgroundColor: '#10B981'
+              },
+              {
+                label: 'Total Tugas',
+                data: picNames.map(function(name) { return picData[name].total; }),
+                backgroundColor: '#1389CD'
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: true,
+            plugins: {
+              legend: { position: 'top', labels: { boxWidth: 12, font: { size: 10 } } },
+              datalabels: {
+                anchor: 'end',
+                align: 'end',
+                color: '#333',
+                font: { weight: 'bold' },
+                formatter: function(value) { return value; }
+              }
+            },
+            animation: { duration: 0 }
+          }
+        });
+      } else {
+        // Jika tidak ada PIC, tampilkan pesan atau kosong
+        var ctx = document.getElementById('picProgressChart').getContext('2d');
+        // Bisa buat chart kosong atau tampilkan teks, kita biarkan saja
+      }
+
+      // --- Project Chart (Horizontal Bar) ---
+      var projectData = {};
+      sourceData.forEach(function(item) {
+        var project = item.projectGoal || 'Tidak Ada';
+        if (!projectData[project]) projectData[project] = 0;
+        projectData[project]++;
+      });
+      var topProjects = Object.keys(projectData).sort(function(a, b) { return projectData[b] - projectData[a]; }).slice(0, 8);
+
+      if (projectChart) { projectChart.destroy(); projectChart = null; }
+      if (topProjects.length) {
+        projectChart = new Chart(document.getElementById('projectChart').getContext('2d'), {
+          type: 'bar',
+          data: {
+            labels: topProjects,
+            datasets: [{
+              label: 'Jumlah Tugas',
+              data: topProjects.map(function(name) { return projectData[name]; }),
+              backgroundColor: '#1389CD'
+            }]
+          },
+          options: {
+            indexAxis: 'y',
+            responsive: true,
+            plugins: {
+              legend: { display: false },
+              datalabels: {
+                anchor: 'end',
+                align: 'end',
+                color: '#333',
+                font: { weight: 'bold' },
+                formatter: function(value) { return value; }
+              }
+            },
+            animation: { duration: 0 }
+          }
+        });
+      }
+    }
+
+    function renderDashboardCharts(data) {
+      // Update KPI
+      document.getElementById('kpiTotal').innerText = data.total || 0;
+      document.getElementById('kpiComplete').innerText = data.complete || 0;
+      document.getElementById('kpiProgress').innerText = data.inProgress || 0;
+      document.getElementById('kpiCompletion').innerText = data.total > 0 ? Math.round((data.complete / data.total) * 100) + '%' : '0%';
+
+      // --- Status Chart (Doughnut) ---
+      if (statusChart) { statusChart.destroy(); statusChart = null; }
+      statusChart = new Chart(document.getElementById('statusChart').getContext('2d'), {
+        type: 'doughnut',
+        data: {
+          labels: ['Not Started', 'In Progress', 'Pending', 'Overdue', 'Complete'],
+          datasets: [{
+            data: [data.notStarted || 0, data.inProgress || 0, data.pending || 0, data.overdue || 0, data.complete || 0],
+            backgroundColor: ['#94A3B8', '#1389CD', '#F4A832', '#EF4444', '#10B981']
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: true,
+          plugins: {
+            legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 10 } } },
+            datalabels: {
+              display: true,
+              color: '#fff',
+              font: { weight: 'bold', size: 14 },
+              formatter: function(value) { return value; }
+            }
+          },
+          animation: { duration: 0 }
+        }
+      });
+
+      // --- Priority Chart (Bar) ---
+      if (priorityChart) { priorityChart.destroy(); priorityChart = null; }
+      priorityChart = new Chart(document.getElementById('priorityChart').getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels: ['High', 'Medium', 'Low'],
+          datasets: [{
+            label: 'Jumlah Tugas',
+            data: [data.highPriority || 0, data.mediumPriority || 0, data.lowPriority || 0],
+            backgroundColor: ['#EF4444', '#F59E0B', '#10B981']
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: true,
+          plugins: {
+            legend: { display: false },
+            datalabels: {
+              anchor: 'end',
+              align: 'end',
+              color: '#333',
+              font: { weight: 'bold' },
+              formatter: function(value) { return value; }
+            }
+          },
+          animation: { duration: 0 }
+        }
+      });
+
+      // --- PIC Progress Chart (Bar) ---
+      if (picProgressChart) { picProgressChart.destroy(); picProgressChart = null; }
+      if (data.perPIC && data.perPIC.length) {
+        var picNames = data.perPIC.map(function(p) { return p.nama; });
+        picProgressChart = new Chart(document.getElementById('picProgressChart').getContext('2d'), {
+          type: 'bar',
+          data: {
+            labels: picNames,
+            datasets: [
+              {
+                label: 'Selesai',
+                data: data.perPIC.map(function(p) { return p.complete; }),
+                backgroundColor: '#10B981'
+              },
+              {
+                label: 'Total Tugas',
+                data: data.perPIC.map(function(p) { return p.total; }),
+                backgroundColor: '#1389CD'
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: true,
+            plugins: {
+              legend: { position: 'top', labels: { boxWidth: 12, font: { size: 10 } } },
+              datalabels: {
+                anchor: 'end',
+                align: 'end',
+                color: '#333',
+                font: { weight: 'bold' },
+                formatter: function(value) { return value; }
+              }
+            },
+            animation: { duration: 0 }
+          }
+        });
+      }
+
+      // --- Project Chart (Horizontal Bar) ---
+      if (projectChart) { projectChart.destroy(); projectChart = null; }
+      if (data.topProjects && data.topProjects.length) {
+        var topProjects = data.topProjects.slice(0, 8);
+        projectChart = new Chart(document.getElementById('projectChart').getContext('2d'), {
+          type: 'bar',
+          data: {
+            labels: topProjects.map(function(p) { return p.name; }),
+            datasets: [{
+              label: 'Jumlah Tugas',
+              data: topProjects.map(function(p) { return p.count; }),
+              backgroundColor: '#1389CD'
+            }]
+          },
+          options: {
+            indexAxis: 'y',
+            responsive: true,
+            plugins: {
+              legend: { display: false },
+              datalabels: {
+                anchor: 'end',
+                align: 'end',
+                color: '#333',
+                font: { weight: 'bold' },
+                formatter: function(value) { return value; }
+              }
+            },
+            animation: { duration: 0 }
+          }
+        });
+      }
+    }
+
+    // ======================== CRUD ========================
+    function dragCard(ev, baris) { ev.dataTransfer.setData("text/plain", baris); }
+    function allowDrop(ev) { ev.preventDefault(); }
+    function dropCard(ev, statusBaru) {
+      ev.preventDefault();
+      var baris = ev.dataTransfer.getData("text/plain");
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        google.script.run.withSuccessHandler(function(res) {
+          if(res && !res.includes("Sukses")) alert(res);
+          muatDataDanStats();
+        }).updateStatusKanban(baris, statusBaru);
+      } else {
+        var item = DATA_PROJECT_CACHE.find(function(x) { return x.barisSpreadsheet == baris; });
+        if (item) {
+          item.status = statusBaru;
+          muatDataDanStats();
+        }
+      }
+    }
+
+    function aktifkanModeEdit(baris) {
+      var item = DATA_PROJECT_CACHE.find(function(x) { return x.barisSpreadsheet === baris; });
+      if(!item) return;
+      document.getElementById("editBarisIndex").value = baris;
+      document.getElementById("actionPlan").value = item.actionPlan || "";
+      document.getElementById("outcome").value = item.outcome || "";
+      document.getElementById("projectGoal").value = item.projectGoal || "";
+      document.getElementById("division").value = item.division || "";
+      document.getElementById("pic").value = item.pic || "";
+      document.getElementById("priority").value = item.priority || "Medium";
+      document.getElementById("status").value = item.status || "Not Started";
+      if(item.startDate) document.getElementById("startDate").value = item.startDate;
+      if(item.endDate) document.getElementById("endDate").value = item.endDate;
+      document.getElementById("formTitle").innerHTML = '<i class="fa-solid fa-pen-to-square text-amber-500"></i> Edit Tugas';
+      document.getElementById("btnBatalEdit").classList.remove("hidden");
+      var btn = document.getElementById("btnSimpan");
+      btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Perbarui Data';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function matikanModeEdit() {
+      document.getElementById("editBarisIndex").value = "";
+      document.getElementById("actionPlanForm").reset();
+      document.getElementById("formTitle").innerHTML = '<i class="fa-solid fa-square-plus" style="color: var(--action-blue);"></i> Form Kelola Tugas';
+      document.getElementById("btnBatalEdit").classList.add("hidden");
+      var btn = document.getElementById("btnSimpan");
+      btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Simpan';
+    }
+
+    function kirimData() {
+      var form = document.getElementById("actionPlanForm");
+      if(!form.checkValidity()) { form.reportValidity(); return; }
+      var btn = document.getElementById("btnSimpan");
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Memproses...';
+      var data = {
+        barisSpreadsheet: document.getElementById("editBarisIndex").value,
+        actionPlan: document.getElementById("actionPlan").value,
+        outcome: document.getElementById("outcome").value,
+        projectGoal: document.getElementById("projectGoal").value,
+        division: document.getElementById("division").value,
+        pic: document.getElementById("pic").value,
+        priority: document.getElementById("priority").value,
+        startDate: document.getElementById("startDate").value,
+        endDate: document.getElementById("endDate").value,
+        status: document.getElementById("status").value
+      };
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        google.script.run.withSuccessHandler(function(res) {
+          alert(res);
+          matikanModeEdit();
+          muatDataDanStats();
+          btn.disabled = false;
+          btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Simpan';
+        }).withFailureHandler(function(err) {
+          alert("Error: " + err.message);
+          btn.disabled = false;
+          btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Simpan';
+        }).simpanFormDatabase(data);
+      } else {
+        var existing = DATA_PROJECT_CACHE.findIndex(function(x) { return x.barisSpreadsheet == data.barisSpreadsheet; });
+        if (existing >= 0) {
+          DATA_PROJECT_CACHE[existing] = { ...DATA_PROJECT_CACHE[existing], ...data };
+        } else {
+          data.barisSpreadsheet = DATA_PROJECT_CACHE.length + 2;
+          data.workDays = Math.ceil((new Date(data.endDate) - new Date(data.startDate)) / (1000 * 60 * 60 * 24)) || 0;
+          DATA_PROJECT_CACHE.push(data);
+        }
+        alert("Data saved successfully!");
+        matikanModeEdit();
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Simpan';
+        muatDataDanStats();
+      }
+    }
+
+    function hapusData(baris) {
+      if(confirm("Hapus tugas ini?")) {
+        if (typeof google !== 'undefined' && google.script && google.script.run) {
+          google.script.run.withSuccessHandler(function(res) { alert(res); muatDataDanStats(); }).hapusData(baris);
+        } else {
+          DATA_PROJECT_CACHE = DATA_PROJECT_CACHE.filter(function(x) { return x.barisSpreadsheet != baris; });
+          alert("Data deleted");
+          muatDataDanStats();
+        }
+      }
+    }
+
+    // ======================== TAB NAVIGATION ========================
+    function switchTab(view) {
+      var tabs = {
+        'table-view': document.getElementById("tab-table"),
+        'kanban-view': document.getElementById("tab-kanban"),
+        'calendar-view': document.getElementById("tab-calendar"),
+        'dashboard-view': document.getElementById("tab-dashboard"),
+        'settings-view': document.getElementById("tab-settings")
+      };
+      var btns = {
+        'table-view': document.getElementById("btnTabTable"),
+        'kanban-view': document.getElementById("btnTabKanban"),
+        'calendar-view': document.getElementById("btnTabCalendar"),
+        'dashboard-view': document.getElementById("btnTabDashboard"),
+        'settings-view': document.getElementById("btnTabSettings")
+      };
+
+      for (var key in tabs) {
+        if(tabs[key]) tabs[key].classList.add("hidden");
+        if(btns[key]) {
+          btns[key].style.backgroundColor = "transparent";
+          btns[key].style.color = "var(--secondary-text)";
+          btns[key].style.boxShadow = "none";
+        }
+      }
+      if(tabs[view]) tabs[view].classList.remove("hidden");
+      if(btns[view]) {
+        btns[view].style.backgroundColor = "var(--card-white)";
+        btns[view].style.color = "var(--action-blue)";
+        btns[view].style.boxShadow = "0 1px 3px rgba(0,0,0,0.1)";
+      }
+
+      var wrapper = document.getElementById("mainContentWrapper");
+      var formContainer = document.getElementById("form-sidebar-container");
+      var contentPanel = document.getElementById("contentPanel");
+
+      if (view === 'table-view') {
+        wrapper.className = "grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6";
+        formContainer.classList.remove("hidden");
+        formContainer.className = "lg:col-span-1";
+        contentPanel.className = "lg:col-span-2 space-y-4";
+      } else {
+        wrapper.className = "grid grid-cols-1 gap-4 sm:gap-6";
+        formContainer.classList.add("hidden");
+        contentPanel.className = "col-span-1 space-y-4";
+      }
+
+      if (view === 'settings-view') {
+        loadMasterData();
+      }
+      if (view === 'calendar-view') loadCalendarData();
+      if (view === 'dashboard-view') loadDashboard();
+
+      setTimeout(updateStickyPositions, 50);
+    }
+  </script>
+</body>
+</html>
